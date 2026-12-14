@@ -24,9 +24,9 @@ cp .env.example .env
 ```
 
 Variables:
-- `VITE_SPOTIFY_CLIENT_ID`: Client ID de tu app en Spotify.
-- `VITE_REDIRECT_URI`: Debe coincidir exactamente con la Redirect URI configurada en el Dashboard (`http://127.0.0.1:5173/callback` en local).
-- `VITE_ENABLE_TOP_ALBUMS`: `"true"` o `"false"`. Permite desactivar instantáneamente el cálculo local de Top 5 Álbumes.
+- `SPOTIFY_CLIENT_ID`: Client ID de tu app en Spotify.
+- `REDIRECT_URI`: Debe coincidir exactamente con la Redirect URI configurada en el Dashboard (`http://127.0.0.1:5173/callback` en local).
+- `ENABLE_TOP_ALBUMS`: `"true"` o `"false"`. Permite desactivar instantáneamente el cálculo local de Top 5 Álbumes.
 
 ## 3. Funcionalidades principales
 

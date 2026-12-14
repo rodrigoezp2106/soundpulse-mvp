@@ -46,9 +46,9 @@ export async function startLogin(): Promise<void> {
 
   const params = new URLSearchParams({
     response_type: 'code',
-    client_id: env.VITE_SPOTIFY_CLIENT_ID,
+    client_id: env.SPOTIFY_CLIENT_ID,
     scope: SPOTIFY_SCOPES.join(' '),
-    redirect_uri: env.VITE_REDIRECT_URI,
+    redirect_uri: env.REDIRECT_URI,
     state,
     code_challenge_method: 'S256',
     code_challenge: challenge,
@@ -77,10 +77,10 @@ export async function handleCallback(searchParams: URLSearchParams): Promise<Sto
   }
 
   const body = new URLSearchParams({
-    client_id: env.VITE_SPOTIFY_CLIENT_ID,
+    client_id: env.SPOTIFY_CLIENT_ID,
     grant_type: 'authorization_code',
     code,
-    redirect_uri: env.VITE_REDIRECT_URI,
+    redirect_uri: env.REDIRECT_URI,
     code_verifier: verifier,
   });
 
@@ -131,7 +131,7 @@ export async function refreshAccessToken(forceRefresh = false): Promise<StoredTo
     const body = new URLSearchParams({
       grant_type: 'refresh_token',
       refresh_token: current.refreshToken,
-      client_id: env.VITE_SPOTIFY_CLIENT_ID,
+      client_id: env.SPOTIFY_CLIENT_ID,
     });
 
     const response = await fetch(`${SPOTIFY_ACCOUNTS_BASE}/api/token`, {

@@ -1,7 +1,7 @@
 import { env } from '../config/env';
 import { AlbumItem, TrackItem } from '../spotify/types';
 
-export const isTopAlbumsEnabled = (): boolean => env.VITE_ENABLE_TOP_ALBUMS;
+export const isTopAlbumsEnabled = (): boolean => env.ENABLE_TOP_ALBUMS;
 
 export function computeTopAlbumsFromTracks(tracks: TrackItem[], limit = 5): AlbumItem[] {
   if (!isTopAlbumsEnabled() || tracks.length === 0) {
