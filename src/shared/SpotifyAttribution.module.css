@@ -1,0 +1,28 @@
+.wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.logoLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 6px;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.logo {
+  height: 22px;
+  width: auto;
+  min-width: 72px;
+}

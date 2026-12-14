@@ -1,0 +1,19 @@
+.box {
+  padding: 2rem 1.5rem;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-elevated);
+  text-align: center;
+}
+
+.title {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+  color: var(--text-primary);
+}
+
+.desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}

@@ -1,0 +1,67 @@
+:root {
+  /* Modo Claro (Editorial por defecto) */
+  --surface-base: #f8f6f2;
+  --surface-card: #ffffff;
+  --surface-elevated: #f1ede6;
+
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+
+  --accent-primary: #3730a3;
+  --accent-primary-hover: #312e81;
+  --accent-secondary: #b45309;
+  --accent-soft: #eef2ff;
+  --accent-contrast-text: #ffffff;
+
+  --border-subtle: #e7e5e4;
+  --border-strong: #d6d3d1;
+
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
+  --error-text: #991b1b;
+
+  --shadow-sm: 0 1px 3px rgba(28, 25, 23, 0.06);
+  --shadow-md: 0 10px 25px -5px rgba(28, 25, 23, 0.08);
+}
+
+[data-theme="dark"] {
+  /* Modo Oscuro (Paleta estilo Spotify) */
+  --surface-base: #121212;
+  --surface-card: #181818;
+  --surface-elevated: #282828;
+
+  --text-primary: #ffffff;
+  --text-secondary: #b3b3b3;
+
+  --accent-primary: #1db954;
+  --accent-primary-hover: #1ed760;
+  --accent-secondary: #1db954;
+  --accent-soft: rgba(29, 185, 84, 0.16);
+  --accent-contrast-text: #000000;
+
+  --border-subtle: #282828;
+  --border-strong: #3e3e3e;
+
+  --error-bg: rgba(239, 68, 68, 0.14);
+  --error-border: rgba(239, 68, 68, 0.4);
+  --error-text: #fca5a5;
+
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 12px 28px -5px rgba(0, 0, 0, 0.65);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
+  background-color: var(--surface-base);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}

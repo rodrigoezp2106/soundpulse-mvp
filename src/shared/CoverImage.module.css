@@ -1,0 +1,17 @@
+.cover {
+  display: block;
+  object-fit: contain;
+  background-color: var(--surface-elevated);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
