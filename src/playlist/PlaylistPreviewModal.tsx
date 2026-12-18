@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { TrackItem } from '../spotify/types';
 import { CoverImage } from '../shared/CoverImage';
+import { localize, useLanguage } from '../shared/useLanguage';
 import styles from './PlaylistPreviewModal.module.css';
 
 interface PlaylistPreviewModalProps {
@@ -22,6 +23,8 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const language = useLanguage();
+  const text = (spanish: string, english: string) => localize(language, spanish, english);
   const [tracks, setTracks] = useState<TrackItem[]>(initialTracks);
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
       <div className={styles.modal}>
         <div className={styles.modalHeader}>
           <div>
-            <span className={styles.tag}>Vista previa antes de crear</span>
+            <span className={styles.tag}>{text('Vista previa antes de crear', 'Preview before creating')}</span>
             <h3 id="preview-modal-title" className={styles.modalTitle}>
               {playlistName}
             </h3>
@@ -73,7 +76,7 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
             className={styles.closeBtn}
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Cerrar vista previa"
+            aria-label={text('Cerrar vista previa', 'Close preview')}
           >
             ✕
           </button>
@@ -81,8 +84,8 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
 
         <div className={styles.summaryBar}>
           <span>
-            Se agregarán <strong>{tracks.length}</strong>{' '}
-            {tracks.length === 1 ? 'canción' : 'canciones'} a tu nueva playlist privada.
+            {text('Se agregarán', 'Adding')} <strong>{tracks.length}</strong>{' '}
+            {tracks.length === 1 ? text('canción', 'track') : text('canciones', 'tracks')} {text('a tu nueva playlist privada.', 'to your new private playlist.')}
           </span>
           {tracks.length < initialTracks.length && (
             <button
@@ -91,15 +94,13 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
               onClick={() => setTracks(initialTracks)}
               disabled={isSubmitting}
             >
-              Restaurar todas ({initialTracks.length})
+              {text('Restaurar todas', 'Restore all')} ({initialTracks.length})
             </button>
           )}
         </div>
 
         {tracks.length === 0 ? (
-          <div className={styles.emptyNotice}>
-            Quitaste todas las canciones de la lista. Restaurá al menos una para crear la playlist.
-          </div>
+          <div className={styles.emptyNotice}>{text('Quitaste todas las canciones de la lista. Restaurá al menos una para crear la playlist.', 'You removed every track. Restore at least one to create the playlist.')}</div>
         ) : (
           <ol className={styles.trackList}>
             {tracks.map((track, index) => (
@@ -107,7 +108,7 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
                 <span className={styles.pos}>{index + 1}</span>
                 <CoverImage
                   src={track.albumImageUrl}
-                  alt={`Portada de ${track.albumName}`}
+                  alt={text(`Portada de ${track.albumName}`, `Cover art for ${track.albumName}`)}
                   size={42}
                 />
                 <div className={styles.trackMeta}>
@@ -125,7 +126,7 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
                 </div>
                 {track.playlistOccurrences !== undefined && (
                   <span className={styles.occurrenceBadge}>
-                    En {track.playlistOccurrences}{' '}
+                    {text('En', 'In')} {track.playlistOccurrences}{' '}
                     {track.playlistOccurrences === 1 ? 'playlist' : 'playlists'}
                   </span>
                 )}
@@ -134,10 +135,10 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
                   className={styles.removeBtn}
                   onClick={() => handleRemoveTrack(track.uri)}
                   disabled={isSubmitting}
-                  aria-label={`Quitar ${track.name}`}
-                  title="Quitar de esta playlist"
+                  aria-label={text(`Quitar ${track.name}`, `Remove ${track.name}`)}
+                  title={text('Quitar de esta playlist', 'Remove from this playlist')}
                 >
-                  Quitar
+                  {text('Quitar', 'Remove')}
                 </button>
               </li>
             ))}
@@ -151,7 +152,7 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
             onClick={onClose}
             disabled={isSubmitting}
           >
-            Cancelar
+            {text('Cancelar', 'Cancel')}
           </button>
           <button
             type="button"
@@ -160,8 +161,8 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({
             onClick={() => onConfirm(tracks)}
           >
             {isSubmitting
-              ? 'Creando playlist...'
-              : `Confirmar y crear (${tracks.length} canciones)`}
+              ? text('Creando playlist...', 'Creating playlist...')
+              : text(`Confirmar y crear (${tracks.length} canciones)`, `Confirm and create (${tracks.length} tracks)`)}
           </button>
         </div>
       </div>

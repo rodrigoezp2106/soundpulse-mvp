@@ -44,6 +44,27 @@ export function sanitizeAndDeduplicateUris(tracks: TrackItem[], requestedCount: 
   return validUris;
 }
 
+export function isVibeDeckPlaylist(description: string): boolean {
+  return /\[vd:[a-f0-9]{8}\]/i.test(description);
+}
+
+export async function replaceVibeDeckPlaylist(
+  playlistId: string,
+  tracks: TrackItem[],
+  deps: Pick<typeof spotifyClient, 'replacePlaylistItems'> = spotifyClient
+): Promise<void> {
+  const uris = sanitizeAndDeduplicateUris(tracks, tracks.length);
+  if (uris.length === 0) throw new PlaylistCreationError('La lista no contiene canciones válidas.');
+  await deps.replacePlaylistItems(playlistId, uris);
+}
+
+export function formatTopForCopy(tracks: TrackItem[]): string {
+  return tracks
+    .slice(0, 50)
+    .map((track, index) => `${index + 1}. ${track.name} — ${track.artists.map((artist) => artist.name).join(', ')} (${track.spotifyUrl})`)
+    .join('\n');
+}
+
 /**
  * Calcula las N canciones más repetidas a través de múltiples playlists del usuario.
  * - Cuenta apariciones por canción única en cada playlist (evita inflación si una misma

@@ -48,6 +48,14 @@ export const spotifyTrackDtoSchema = z.object({
   external_urls: spotifyExternalUrlsSchema.optional(),
 });
 
+export const searchTracksResponseSchema = z.object({
+  tracks: z.object({
+    items: z.array(spotifyTrackDtoSchema),
+    total: z.number(),
+    next: z.string().nullable().optional(),
+  }),
+});
+
 export const topTracksResponseSchema = z.object({
   items: z.array(spotifyTrackDtoSchema),
   total: z.number().optional(),

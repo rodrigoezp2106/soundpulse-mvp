@@ -1,18 +1,24 @@
 import React from 'react';
+import { localize, useLanguage } from './useLanguage';
 import styles from './SpotifyAttribution.module.css';
 
-export const SpotifyAttribution: React.FC<{ contextText?: string }> = ({
-  contextText = 'Datos y enlaces provistos por',
+export const SpotifyAttribution: React.FC<{ contextText?: string; contextTextEn?: string }> = ({
+  contextText,
+  contextTextEn,
 }) => {
+  const language = useLanguage();
+  const label = contextText
+    ? localize(language, contextText, contextTextEn ?? contextText)
+    : localize(language, 'Datos y enlaces provistos por', 'Data and links provided by');
   return (
     <div className={styles.wrapper}>
-      <span className={styles.label}>{contextText}</span>
+      <span className={styles.label}>{label}</span>
       <a
         href="https://open.spotify.com"
         target="_blank"
         rel="noopener noreferrer"
         className={styles.logoLink}
-        aria-label="Abrir Spotify"
+        aria-label={localize(language, 'Abrir Spotify', 'Open Spotify')}
       >
         <svg
           className={styles.logo}

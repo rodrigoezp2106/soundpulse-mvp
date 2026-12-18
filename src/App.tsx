@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { Navbar } from './shared/Navbar';
@@ -7,6 +7,7 @@ import { DashboardPage } from './stats/DashboardPage';
 import { LandingPage } from './pages/LandingPage';
 import { CallbackPage } from './pages/CallbackPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { localize, useLanguage } from './shared/useLanguage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,6 +30,7 @@ const HomeRoute: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  const language = useLanguage();
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -40,6 +42,11 @@ export const App: React.FC = () => {
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <footer style={{ padding: '2rem 1.25rem', textAlign: 'center' }}>
+            <Link to="/privacy" style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>
+              {localize(language, 'Política de privacidad', 'Privacy policy')}
+            </Link>
+          </footer>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

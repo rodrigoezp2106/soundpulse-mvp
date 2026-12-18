@@ -86,6 +86,7 @@ export function mapArtist(
     imageUrl: pickBestImage(dto.images),
     spotifyUrl: dto.external_urls?.spotify ?? `https://open.spotify.com/artist/${dto.id}`,
     rank: index + 1,
+    genres: dto.genres,
   };
 }
 

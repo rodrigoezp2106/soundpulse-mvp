@@ -26,6 +26,7 @@ export interface ArtistItem {
   imageUrl: string | null;
   spotifyUrl: string;
   rank: number;
+  genres?: string[];
 }
 
 export interface AlbumItem {

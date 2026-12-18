@@ -1,0 +1,9 @@
+﻿# Spotify Developer Dashboard -> App Settings -> Basic Information
+SPOTIFY_CLIENT_ID=tu_client_id_de_spotify_aqui
+
+# Desarrollo (obligatorio 127.0.0.1, no localhost)
+REDIRECT_URI=http://127.0.0.1:5173/callback
+
+# Feature flag para desactivar el módulo de Top 5 Álbumes derivado
+# (útil ante cambios en la Developer Policy de Spotify)
+ENABLE_TOP_ALBUMS=true

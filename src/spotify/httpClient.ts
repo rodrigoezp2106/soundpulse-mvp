@@ -5,6 +5,7 @@ import {
   playlistItemsResponseSchema,
   playlistSummaryDtoSchema,
   recentlyPlayedResponseSchema,
+  searchTracksResponseSchema,
   spotifyUserDtoSchema,
   topArtistsResponseSchema,
   topTracksResponseSchema,
@@ -20,11 +21,13 @@ import {
   mapUserProfile,
 } from './mappers';
 import { ArtistItem, RecentlyPlayedTrack, SpotifyUserProfile, TimeRange, TrackItem } from './types';
+import { MAX_TOP_TRACKS } from '../shared/constants';
 
 const SPOTIFY_API_BASE = 'https://api.spotify.com/v1';
+const TOP_TRACKS_PAGE_SIZE = 50;
 
 interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT';
   body?: unknown;
   isRead?: boolean;
 }
@@ -183,12 +186,25 @@ export const spotifyClient = {
   },
 
   async getTopTracks(timeRange: TimeRange): Promise<TrackItem[]> {
-    const dto = await rawSpotifyFetch(
-      `/me/top/tracks?time_range=${timeRange}&limit=50`,
-      topTracksResponseSchema,
-      { isRead: true }
-    );
-    return dto.items.map(mapTrack);
+    const tracks: TrackItem[] = [];
+
+    for (let offset = 0; offset < MAX_TOP_TRACKS; offset += TOP_TRACKS_PAGE_SIZE) {
+      const dto = await rawSpotifyFetch(
+        `/me/top/tracks?time_range=${timeRange}&limit=${TOP_TRACKS_PAGE_SIZE}&offset=${offset}`,
+        topTracksResponseSchema,
+        { isRead: true }
+      );
+      tracks.push(...dto.items.map((track, index) => mapTrack(track, tracks.length + index)));
+
+      if (
+        dto.items.length < TOP_TRACKS_PAGE_SIZE ||
+        (dto.total !== undefined && tracks.length >= dto.total)
+      ) {
+        break;
+      }
+    }
+
+    return tracks;
   },
 
   async getTopArtists(timeRange: TimeRange): Promise<ArtistItem[]> {
@@ -207,6 +223,15 @@ export const spotifyClient = {
       { isRead: true }
     );
     return dto.items.map(mapRecentlyPlayed);
+  },
+
+  async searchTracks(query: string, page = 0): Promise<{ tracks: TrackItem[]; total: number }> {
+    const dto = await rawSpotifyFetch(
+      `/search?type=track&limit=10&offset=${page * 10}&q=${encodeURIComponent(query)}`,
+      searchTracksResponseSchema,
+      { isRead: true }
+    );
+    return { tracks: dto.tracks.items.map(mapTrack), total: dto.tracks.total };
   },
 
   async listUserPlaylists(limit = 50) {
@@ -311,6 +336,17 @@ export const spotifyClient = {
           body: { uris: chunk },
         }
       );
+    }
+  },
+
+  async replacePlaylistItems(playlistId: string, uris: string[]): Promise<void> {
+    await rawSpotifyFetch(
+      `/playlists/${encodeURIComponent(playlistId)}/items`,
+      z.object({ snapshot_id: z.string().optional() }),
+      { method: 'PUT', isRead: false, body: { uris: uris.slice(0, 100) } }
+    );
+    if (uris.length > 100) {
+      await spotifyClient.addItemsToPlaylist(playlistId, uris.slice(100));
     }
   },
 };

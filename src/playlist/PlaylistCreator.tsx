@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CreatedPlaylistResult, TimeRange, TrackItem } from '../spotify/types';
-import { TIME_RANGE_LABELS } from '../shared/constants';
+import { MAX_TOP_TRACKS, MAX_WORKLIST_TRACKS } from '../shared/constants';
 import { CoverImage } from '../shared/CoverImage';
+import { getTimeRangeLabel, localize, useLanguage } from '../shared/useLanguage';
 import {
   createPlaylistFormSchema,
   createPrivateTopPlaylist,
@@ -9,22 +10,39 @@ import {
   PlaylistCreationError,
 } from './playlistService';
 import { PlaylistPreviewModal } from './PlaylistPreviewModal';
+import { useTrackSearch } from '../search/useTrackSearch';
 import styles from './PlaylistCreator.module.css';
 
-type PlaylistSourceMode = 'top_period' | 'repeated_playlists';
+type PlaylistSourceMode = 'top_period' | 'worklist' | 'repeated_playlists';
 
 interface PlaylistCreatorProps {
   tracks: TrackItem[];
+  worklistTracks?: TrackItem[];
   timeRange: TimeRange;
+  onAddToWorklist?: (track: TrackItem) => void;
+  onRemoveFromWorklist?: (trackUri: string) => void;
+  onClearWorklist?: () => void;
+  selectedWorklistUris?: Set<string>;
+  worklistOnly?: boolean;
   disabled?: boolean;
 }
 
 export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
   tracks,
+  worklistTracks = [],
   timeRange,
+  onAddToWorklist,
+  onRemoveFromWorklist,
+  onClearWorklist,
+  selectedWorklistUris = new Set<string>(),
+  worklistOnly = false,
   disabled = false,
 }) => {
-  const [sourceMode, setSourceMode] = useState<PlaylistSourceMode>('top_period');
+  const language = useLanguage();
+  const text = (spanish: string, english: string) => localize(language, spanish, english);
+  const [sourceMode, setSourceMode] = useState<PlaylistSourceMode>(
+    worklistOnly ? 'worklist' : 'top_period'
+  );
 
   // Estado para el análisis de playlists repetidas
   const [repeatedTracks, setRepeatedTracks] = useState<TrackItem[] | null>(null);
@@ -32,17 +50,20 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
   const [isScanningPlaylists, setIsScanningPlaylists] = useState(false);
   const [scanProgress, setScanProgress] = useState<string | null>(null);
 
-  const activeSourceTracks = sourceMode === 'top_period' ? tracks : repeatedTracks ?? [];
+  const activeSourceTracks =
+    sourceMode === 'top_period' ? tracks : sourceMode === 'worklist' ? worklistTracks : repeatedTracks ?? [];
   const maxAvailable =
     sourceMode === 'top_period'
-      ? Math.min(50, activeSourceTracks.length)
+      ? Math.min(MAX_TOP_TRACKS, activeSourceTracks.length)
+      : sourceMode === 'worklist'
+      ? Math.min(MAX_WORKLIST_TRACKS, activeSourceTracks.length)
       : Math.min(200, activeSourceTracks.length);
 
   const [name, setName] = useState(
-    `Mis Top ${Math.min(15, maxAvailable || 15)} — ${TIME_RANGE_LABELS[timeRange]}`
+    `${text('Mis Top', 'My Top')} ${Math.min(15, maxAvailable || 15)} — ${getTimeRangeLabel(language, timeRange)}`
   );
   const [description, setDescription] = useState(
-    `Generada con VibeDeck según mi historial (${TIME_RANGE_LABELS[timeRange]}).`
+    text(`Generada con VibeDeck según mi historial (${getTimeRangeLabel(language, timeRange)}).`, `Generated with VibeDeck based on my listening history (${getTimeRangeLabel(language, timeRange)}).`)
   );
   const [trackCount, setTrackCount] = useState<number>(Math.min(15, maxAvailable || 15));
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,51 +73,71 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
   // Estado del modal de previsualización
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewTracks, setPreviewTracks] = useState<TrackItem[]>([]);
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchPage, setSearchPage] = useState(0);
+  const trackSearch = useTrackSearch(searchQuery, searchPage);
 
   useEffect(() => {
     if (sourceMode === 'top_period') {
-      const count = Math.min(trackCount > 50 ? 15 : trackCount || 15, maxAvailable || 15);
+      const count = Math.min(trackCount > MAX_TOP_TRACKS ? 15 : trackCount || 15, maxAvailable || 15);
       setTrackCount(count);
-      setName(`Mis Top ${count} — ${TIME_RANGE_LABELS[timeRange]}`);
-      setDescription(`Generada con VibeDeck según mi historial (${TIME_RANGE_LABELS[timeRange]}).`);
+      setName(`${text('Mis Top', 'My Top')} ${count} — ${getTimeRangeLabel(language, timeRange)}`);
+      setDescription(text(`Generada con VibeDeck según mi historial (${getTimeRangeLabel(language, timeRange)}).`, `Generated with VibeDeck based on my listening history (${getTimeRangeLabel(language, timeRange)}).`));
+    } else if (sourceMode === 'worklist') {
+      const count = Math.min(MAX_WORKLIST_TRACKS, maxAvailable || MAX_WORKLIST_TRACKS);
+      setTrackCount(count);
+      setName(text(`Nueva playlist — ${count} canciones`, `New playlist — ${count} tracks`));
+      setDescription(text('Playlist privada creada con mi lista de trabajo en VibeDeck.', 'Private playlist created from my VibeDeck worklist.'));
     } else {
       const count = Math.min(200, maxAvailable || 200);
       setTrackCount(count);
-      setName(`Top ${count} Más Repetidas en mis Playlists`);
+      setName(text(`Top ${count} Más Repetidas en mis Playlists`, `Top ${count} Most Repeated in My Playlists`));
       setDescription(
-        'Las canciones que más se repiten entre mis playlists de Spotify, generada con VibeDeck.'
+        text('Las canciones que más se repiten entre mis playlists de Spotify, generada con VibeDeck.', 'The tracks that appear most often across my Spotify playlists, generated with VibeDeck.')
       );
     }
     setCreatedResult(null);
     setFormError(null);
-  }, [sourceMode, timeRange, maxAvailable]);
+  }, [sourceMode, timeRange, maxAvailable, worklistOnly]);
 
   const handleScanPlaylists = async () => {
     if (isScanningPlaylists) return;
     setFormError(null);
     setCreatedResult(null);
     setIsScanningPlaylists(true);
-    setScanProgress('Leyendo tus playlists...');
+    setScanProgress(text('Leyendo tus playlists...', 'Reading your playlists...'));
 
     try {
       const result = await fetchTopRepeatedTracksAcrossPlaylists(undefined, (scanned, total) => {
-        setScanProgress(`Analizando playlist ${scanned} de ${total}...`);
+        setScanProgress(text(`Analizando playlist ${scanned} de ${total}...`, `Analyzing playlist ${scanned} of ${total}...`));
       });
       setRepeatedTracks(result.tracks);
       setScannedPlaylistsCount(result.scannedPlaylists);
       if (result.tracks.length === 0) {
-        setFormError('No se encontraron canciones válidas en tus playlists.');
+        setFormError(text('No se encontraron canciones válidas en tus playlists.', 'No valid tracks were found in your playlists.'));
       }
     } catch (err) {
       setFormError(
         err instanceof Error
           ? err.message
-          : 'No se pudieron analizar tus playlists en este momento.'
+          : text('No se pudieron analizar tus playlists en este momento.', 'Your playlists could not be analyzed right now.')
       );
     } finally {
       setIsScanningPlaylists(false);
       setScanProgress(null);
     }
+  };
+
+  const handleSearch = () => {
+    setSearchPage(0);
+    setSearchQuery(searchInput.trim());
+  };
+
+  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (searchInput.trim().length >= 2) handleSearch();
   };
 
   const handleSelectMode = async (mode: PlaylistSourceMode) => {
@@ -128,12 +169,12 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
 
     if (!validation.success) {
       const firstError = Object.values(validation.error.flatten().fieldErrors).flat()[0];
-      setFormError(firstError ?? 'Revisá los datos del formulario.');
+      setFormError(typeof firstError === 'string' ? firstError : text('Revisá los datos del formulario.', 'Check the form details.'));
       return;
     }
 
     if (validation.data.trackCount > maxAvailable) {
-      setFormError(`Solo hay ${maxAvailable} canciones disponibles en esta selección.`);
+      setFormError(text(`Solo hay ${maxAvailable} canciones disponibles en esta selección.`, `Only ${maxAvailable} tracks are available in this selection.`));
       return;
     }
 
@@ -158,8 +199,8 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
         },
         confirmedTracks,
         sourceMode === 'top_period'
-          ? { timeRange, sourceLabel: TIME_RANGE_LABELS[timeRange] }
-          : { sourceLabel: `Top repetidas (${scannedPlaylistsCount} playlists analizadas)` }
+          ? { timeRange, sourceLabel: getTimeRangeLabel(language, timeRange) }
+          : { sourceLabel: text(`Top repetidas (${scannedPlaylistsCount} playlists analizadas)`, `Most repeated (${scannedPlaylistsCount} playlists analyzed)`) }
       );
       setCreatedResult(result);
       setIsPreviewOpen(false);
@@ -170,7 +211,7 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
       } else if (err instanceof Error) {
         setFormError(err.message);
       } else {
-        setFormError('No se pudo crear la playlist.');
+        setFormError(text('No se pudo crear la playlist.', 'The playlist could not be created.'));
       }
     } finally {
       setIsSubmitting(false);
@@ -187,28 +228,36 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
         <div className={styles.loadingOverlay} role="status" aria-live="polite">
           <div className={styles.spinner} aria-hidden="true" />
           <span className={styles.loadingText}>
-            {scanProgress ?? 'Analizando tus playlists...'}
+            {scanProgress ?? text('Analizando tus playlists...', 'Analyzing your playlists...')}
           </span>
         </div>
       )}
 
       <div className={styles.header}>
         <div>
-          <span className={styles.badge}>Privada</span>
+          <span className={styles.badge}>{text('Privada', 'Private')}</span>
           <h2 id="playlist-creator-heading" className={styles.title}>
-            Guardar como Playlist
+            {text('Guardar como Playlist', 'Save as Playlist')}
           </h2>
         </div>
 
-        {/* Selector de origen: Ranking del período vs Top 200 más repetidas en playlists */}
-        <div className={styles.modeSwitch} role="group" aria-label="Origen de las canciones">
+        {/* Selector de origen */}
+        <div className={styles.modeSwitch} role="group" aria-label={text('Origen de las canciones', 'Track source')}>
+          <button
+            type="button"
+            className={`${styles.modeBtn} ${sourceMode === 'worklist' ? styles.modeBtnActive : ''}`}
+            onClick={() => handleSelectMode('worklist')}
+            disabled={isSubmitting || isScanningPlaylists}
+          >
+            {text('Nueva playlist', 'New playlist')} ({worklistTracks.length})
+          </button>
           <button
             type="button"
             className={`${styles.modeBtn} ${sourceMode === 'top_period' ? styles.modeBtnActive : ''}`}
             onClick={() => handleSelectMode('top_period')}
             disabled={isSubmitting || isScanningPlaylists}
           >
-            Top del período ({TIME_RANGE_LABELS[timeRange]})
+            {text('Top del período', 'Top tracks')} ({getTimeRangeLabel(language, timeRange)})
           </button>
           <button
             type="button"
@@ -218,14 +267,17 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
             onClick={() => handleSelectMode('repeated_playlists')}
             disabled={isSubmitting || isScanningPlaylists}
           >
-            Top 200 más repetidas en mis playlists
+            {text('Más repetidas en mis playlists', 'Most repeated in my playlists')}
           </button>
         </div>
 
         {sourceMode === 'top_period' ? (
           <p className={styles.subtitle}>
-            Toma las primeras N canciones del ranking activo ({maxAvailable} disponibles). Vas a
-            poder revisarlas en una vista previa antes de crear la playlist.
+            {text(`Toma las primeras N canciones del ranking activo (${maxAvailable} disponibles). Vas a poder revisarlas en una vista previa antes de crear la playlist.`, `Use the first N tracks from the active ranking (${maxAvailable} available). You can review them before creating the playlist.`)}
+          </p>
+        ) : sourceMode === 'worklist' ? (
+          <p className={styles.subtitle}>
+            {text('Usa las canciones seleccionadas y ordenadas manualmente en tu lista de trabajo.', 'Use the tracks selected and manually ordered in your worklist.')}
           </p>
         ) : (
           <div className={styles.scanRow}>
@@ -233,8 +285,8 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
               {isScanningPlaylists
                 ? scanProgress ?? 'Analizando tus playlists...'
                 : repeatedTracks !== null
-                ? `Se analizaron ${scannedPlaylistsCount} playlists y se encontraron ${repeatedTracks.length} canciones únicas ordenadas por repetición.`
-                : 'Analiza todas tus playlists para detectar las 200 canciones que más veces aparecen.'}
+                ? text(`Se analizaron ${scannedPlaylistsCount} playlists y se encontraron ${repeatedTracks.length} canciones únicas ordenadas por repetición.`, `${scannedPlaylistsCount} playlists analyzed; ${repeatedTracks.length} unique tracks found, sorted by frequency.`)
+                : text('Analiza todas tus playlists para detectar las 200 canciones que más veces aparecen.', 'Analyze all your playlists to find the 200 tracks that appear most often.')}
             </p>
             {!isScanningPlaylists && (
               <button
@@ -243,17 +295,64 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
                 onClick={handleScanPlaylists}
                 disabled={isSubmitting}
               >
-                {repeatedTracks === null ? 'Analizar mis playlists' : 'Volver a analizar'}
+                {repeatedTracks === null ? text('Analizar mis playlists', 'Analyze my playlists') : text('Volver a analizar', 'Scan again')}
               </button>
             )}
           </div>
         )}
       </div>
 
+      {sourceMode === 'worklist' && (
+        <section className={styles.worklistSection} aria-labelledby="playlist-worklist-heading">
+          <div className={styles.worklistHeader}>
+            <h3 id="playlist-worklist-heading" className={styles.worklistTitle}>
+              {text('Canciones de la playlist', 'Playlist tracks')} ({worklistTracks.length}/{MAX_WORKLIST_TRACKS})
+            </h3>
+            {worklistTracks.length > 0 && onClearWorklist && (
+              <button
+                type="button"
+                className={styles.rescanBtn}
+                onClick={onClearWorklist}
+                disabled={isSubmitting}
+              >
+                {text('Vaciar playlist', 'Clear playlist')}
+              </button>
+            )}
+          </div>
+          {worklistTracks.length === 0 ? (
+            <p className={styles.subtitle}>{text('Agregá canciones desde la búsqueda o desde tus estadísticas.', 'Add tracks using search or from your stats.')}</p>
+          ) : (
+            <ol className={styles.worklistList}>
+              {worklistTracks.map((track, index) => (
+                <li key={track.uri} className={styles.worklistItem}>
+                  <span className={styles.rankNumber}>{index + 1}</span>
+                  <CoverImage src={track.albumImageUrl} alt={`Portada de ${track.albumName}`} size={44} />
+                  <div className={styles.worklistTrackInfo}>
+                    <strong>{track.name}</strong>
+                    <span>{track.artists.map((artist) => artist.name).join(', ')}</span>
+                  </div>
+                  {onRemoveFromWorklist && (
+                    <button
+                      type="button"
+                      className={styles.removeBtn}
+                      onClick={() => onRemoveFromWorklist(track.uri)}
+                      disabled={isSubmitting}
+                      aria-label={text(`Quitar ${track.name} de la playlist`, `Remove ${track.name} from the playlist`)}
+                    >
+                      {text('Quitar', 'Remove')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
+
       <form onSubmit={handleOpenPreview} className={styles.form} noValidate>
         <div className={styles.fieldRow}>
           <label className={styles.label} htmlFor="pl-name">
-            Nombre de la playlist
+            {text('Nombre de la playlist', 'Playlist name')}
           </label>
           <input
             id="pl-name"
@@ -268,26 +367,26 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
         </div>
 
         <div className={styles.splitRow}>
-          <div className={styles.fieldRow}>
+          {sourceMode !== 'worklist' && <div className={styles.fieldRow}>
             <label className={styles.label} htmlFor="pl-count">
-              Cantidad de canciones (1 a {maxAvailable || (sourceMode === 'top_period' ? 50 : 200)})
+              {text('Cantidad de canciones', 'Number of tracks')} (1–{maxAvailable || (sourceMode === 'top_period' ? MAX_TOP_TRACKS : 200)})
             </label>
             <input
               id="pl-count"
               type="number"
               className={styles.input}
               min={1}
-              max={maxAvailable || (sourceMode === 'top_period' ? 50 : 200)}
+              max={maxAvailable || (sourceMode === 'repeated_playlists' ? 200 : MAX_TOP_TRACKS)}
               value={trackCount}
               onChange={(e) => setTrackCount(Number(e.target.value))}
               disabled={isDisabled}
               required
             />
-          </div>
+          </div>}
 
           <div className={styles.fieldRow}>
             <label className={styles.label} htmlFor="pl-desc">
-              Descripción (opcional)
+              {text('Descripción (opcional)', 'Description (optional)')}
             </label>
             <input
               id="pl-desc"
@@ -301,6 +400,50 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
           </div>
         </div>
 
+        {sourceMode === 'worklist' && onAddToWorklist && (
+          <section className={styles.searchSection} aria-labelledby="playlist-search-heading">
+            <h3 id="playlist-search-heading" className={styles.searchTitle}>{text('Buscar temas para la playlist', 'Search tracks for your playlist')}</h3>
+            <div className={styles.searchForm}>
+              <input
+                className={styles.input}
+                type="search"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder={text('Canción o artista', 'Track or artist')}
+                aria-label={text('Buscar temas', 'Search tracks')}
+              />
+              <button type="button" className={styles.searchBtn} onClick={handleSearch} disabled={searchInput.trim().length < 2}>
+                {text('Buscar temas', 'Search')}
+              </button>
+            </div>
+            {trackSearch.isLoading && <p className={styles.subtitle}>{text('Buscando temas...', 'Searching...')}</p>}
+            {trackSearch.error && <p className={styles.errorBox}>{text('No se pudo realizar la búsqueda.', 'Search failed.')}</p>}
+            {trackSearch.data && (
+              <>
+                <ul className={styles.searchResults}>
+                  {trackSearch.data.tracks.map((track) => (
+                    <li key={track.uri} className={styles.searchResult}>
+                      <div className={styles.searchTrackInfo}>
+                        <strong>{track.name}</strong>
+                        <span>{track.artists.map((artist) => artist.name).join(', ')}</span>
+                      </div>
+                      <button type="button" className={styles.addBtn} onClick={() => onAddToWorklist(track)} disabled={selectedWorklistUris.has(track.uri) || selectedWorklistUris.size >= MAX_WORKLIST_TRACKS}>
+                        {selectedWorklistUris.has(track.uri) ? text('Agregado', 'Added') : text('Agregar', 'Add')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className={styles.searchPagination}>
+                  <button type="button" className={styles.rescanBtn} disabled={searchPage === 0} onClick={() => setSearchPage((page) => page - 1)}>{text('Anterior', 'Previous')}</button>
+                  <span className={styles.subtitle}>{text('Página', 'Page')} {searchPage + 1}</span>
+                  <button type="button" className={styles.rescanBtn} disabled={(searchPage + 1) * 10 >= trackSearch.data.total} onClick={() => setSearchPage((page) => page + 1)}>{text('Siguiente', 'Next')}</button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
         {formError && (
           <div role="alert" className={styles.errorBox}>
             {formError}
@@ -309,8 +452,8 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
 
         <button type="submit" className={styles.submitBtn} disabled={isDisabled}>
           {isSubmitting
-            ? 'Creando playlist...'
-            : 'Previsualizar canciones y crear playlist'}
+            ? text('Creando playlist...', 'Creating playlist...')
+            : text('Previsualizar canciones y crear playlist', 'Preview tracks and create playlist')}
         </button>
       </form>
 
@@ -340,15 +483,15 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
             />
           </a>
           <div className={styles.resultInfo}>
-            <span className={styles.resultTag}>Playlist privada creada</span>
+            <span className={styles.resultTag}>{text('Playlist privada creada', 'Private playlist created')}</span>
             <h3 className={styles.resultName}>{createdResult.name}</h3>
             <p className={styles.resultMeta}>
-              Origen:{' '}
+              {text('Origen:', 'Source:')}{' '}
               <strong>
                 {createdResult.sourceLabel ??
-                  (createdResult.timeRange ? TIME_RANGE_LABELS[createdResult.timeRange] : '')}
+                  (createdResult.timeRange ? getTimeRangeLabel(language, createdResult.timeRange) : '')}
               </strong>{' '}
-              · <strong>{createdResult.trackCount}</strong> canciones
+              · <strong>{createdResult.trackCount}</strong> {text('canciones', 'tracks')}
             </p>
             <a
               href={createdResult.spotifyUrl}
@@ -356,7 +499,7 @@ export const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
               rel="noopener noreferrer"
               className={styles.openSpotifyLink}
             >
-              Abrir en Spotify ↗
+              {text('Abrir en Spotify ↗', 'Open in Spotify ↗')}
             </a>
           </div>
         </div>

@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { localize } from './useLanguage';
 import styles from './Navbar.module.css';
 
 const THEME_STORAGE_KEY = 'vd_theme';
+const LANGUAGE_STORAGE_KEY = 'vd_language';
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout, unlink } = useAuth();
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  });
+  const [language, setLanguage] = useState<'es' | 'en'>(() => {
+    return localStorage.getItem(LANGUAGE_STORAGE_KEY) === 'en' ? 'en' : 'es';
   });
 
   useEffect(() => {
@@ -19,6 +24,12 @@ export const Navbar: React.FC = () => {
     }
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    window.dispatchEvent(new CustomEvent('vibedeck-language-change', { detail: language }));
+  }, [language]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
@@ -31,9 +42,6 @@ export const Navbar: React.FC = () => {
           <Link to="/" className={styles.brand}>
             VibeDeck
           </Link>
-          <Link to="/privacy" className={styles.navLink}>
-            Privacidad
-          </Link>
         </div>
 
         <div className={styles.userActions}>
@@ -41,9 +49,17 @@ export const Navbar: React.FC = () => {
             type="button"
             onClick={toggleTheme}
             className={styles.secondaryBtn}
-            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            aria-label={theme === 'dark' ? localize(language, 'Cambiar a modo claro', 'Switch to light mode') : localize(language, 'Cambiar a modo oscuro', 'Switch to dark mode')}
           >
-            {theme === 'dark' ? '☀️ Modo claro' : '🌙 Modo oscuro'}
+            {theme === 'dark' ? localize(language, '☀️ Modo claro', '☀️ Light mode') : localize(language, '🌙 Modo oscuro', '🌙 Dark mode')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLanguage((prev) => (prev === 'es' ? 'en' : 'es'))}
+            className={styles.secondaryBtn}
+            aria-label={language === 'es' ? 'Cambiar a inglés' : 'Switch to Spanish'}
+          >
+            {language === 'es' ? 'EN' : 'ES'}
           </button>
 
           {isAuthenticated && user && (
@@ -67,10 +83,10 @@ export const Navbar: React.FC = () => {
               </a>
 
               <button type="button" onClick={logout} className={styles.secondaryBtn}>
-                Cerrar sesión
+                {localize(language, 'Cerrar sesión', 'Log out')}
               </button>
               <button type="button" onClick={unlink} className={styles.dangerBtn}>
-                Desvincular
+                {localize(language, 'Desvincular', 'Disconnect')}
               </button>
             </>
           )}
