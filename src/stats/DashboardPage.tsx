@@ -7,7 +7,6 @@ import { CoverImage } from '../shared/CoverImage';
 import { EmptyState } from '../shared/EmptyState';
 import { SpotifyAttribution } from '../shared/SpotifyAttribution';
 import { getTimeRangeLabel, localize, useLanguage } from '../shared/useLanguage';
-import { AnalyticsPanel } from '../analytics/AnalyticsPanel';
 import { computeTopAlbumsFromTracks, isTopAlbumsEnabled } from './topAlbumsModule';
 import { useRecentlyPlayed, useTopArtists, useTopTracks } from './useStatsQueries';
 import styles from './DashboardPage.module.css';
@@ -329,8 +328,6 @@ export const DashboardPage: React.FC = () => {
           </section>
         )}
       </div>
-
-      <AnalyticsPanel onAdd={addToWorklist} />
 
       {/* Sección independiente: Reproducciones recientes */}
       <section className={styles.recentSection} aria-labelledby="recent-heading">
